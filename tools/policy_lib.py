@@ -29,12 +29,15 @@ SMALL = {'개최': -3, '간담회': -3, '방문': -3, '시상': -3, '모집': -2
 CORE = {'중소벤처기업부': 3, '금융위원회': 1, '과학기술정보통신부': 1, '산업통상부': 1, '지식재산처': 1}
 MONTHS = 'January February March April May June July August September October November December'.split()
 
-def curl(args, out=None, tries=6):
+def curl(args, out=None, tries=12):
+    # korea.kr drops about a third to a half of connections from the cloud (connection reset), in bursts,
+    # so each call retries inside curl and then up to 12 times here, waiting a little longer each time
     for i in range(tries):
-        r = subprocess.run(['curl', '-sS', '-L', '-m', '60', '-A', 'Mozilla/5.0'] + (['-o', out] if out else []) + args, capture_output=True)
+        r = subprocess.run(['curl', '-sS', '-L', '-m', '60', '-A', 'Mozilla/5.0', '--retry', '3', '--retry-all-errors', '--retry-delay', '2']
+                           + (['-o', out] if out else []) + args, capture_output=True)
         if r.returncode == 0 and (out is None or (os.path.exists(out) and os.path.getsize(out) > 500)):
             return r.stdout.decode('utf-8', 'ignore') if out is None else out
-        time.sleep(2 + 2 * i)
+        time.sleep(min(3 + 3 * i, 20))
     raise RuntimeError('download failed: ' + ' '.join(args[-1:]))
 
 def fetch_list(code, start, end):
@@ -58,13 +61,29 @@ def score(x):
     if m: s += 4 if m.group(2) == '조' else (3 if float(m.group(1).replace(',', '')) >= 1000 else 1)
     return s
 
+MISSING = []   # bodies whose list could not be fetched in candidates(); printed so the run knows what it did not see
+
 def candidates(monday, top=12):
     start, end = monday, monday + dt.timedelta(days=6); seen, out = set(), []
-    for code in CODES:
-        for x in fetch_list(code, start.isoformat(), end.isoformat()):
-            if x['newsId'] in seen: continue
-            seen.add(x['newsId']); s = score(x)
-            if s is not None: out.append(dict(score=s, **x))
+    todo = list(CODES)
+    for rnd in range(3):   # a body whose list fails is tried again after the others, up to three rounds
+        failed = []
+        for code in todo:
+            try: items = fetch_list(code, start.isoformat(), end.isoformat())
+            except RuntimeError:
+                failed.append(code)
+                # three bodies in a row with no answer at all in the first round: korea.kr is down, stop instead of waiting for hours
+                if rnd == 0 and len(failed) >= 3 and failed[-3:] == todo[todo.index(code) - 2:todo.index(code) + 1]:
+                    raise RuntimeError('korea.kr is not answering (three bodies in a row failed); try again at the next scheduled run')
+                continue
+            for x in items:
+                if x['newsId'] in seen: continue
+                seen.add(x['newsId']); s = score(x)
+                if s is not None: out.append(dict(score=s, **x))
+        todo = failed
+        if not todo: break
+        time.sleep(30)
+    MISSING[:] = [CODES[c][1] for c in todo]
     return sorted(out, key=lambda x: -x['score'])[:top]
 
 def nice_date(d):
@@ -164,6 +183,7 @@ if __name__ == '__main__':
         today = dt.datetime.now(dt.timezone(dt.timedelta(hours=9))).date(); mon = dt.date.fromisoformat(sys.argv[2]) if len(sys.argv) > 2 else today - dt.timedelta(days=today.weekday() + 7)
         print(f'week of {mon}')
         for x in candidates(mon): print(f"{x['score']:>3}  {x['date']}  {x['body_ko']}  {x['newsId']}  {x['title_ko']}")
+        if MISSING: print('NOT CHECKED (korea.kr did not answer): ' + ', '.join(MISSING) + ' — run candidates again before choosing')
     elif cmd == 'add':        # python3 tools/policy_lib.py add WEEK_MONDAY NEWS_ID BODY_KO DATE "English title" "Korean title"
         add_entry(*sys.argv[2:8]); print('entries', render())
     elif cmd == 'missing':    # python3 tools/policy_lib.py missing: Mondays (Korea time) from the latest entry up to last week that have no entry yet
