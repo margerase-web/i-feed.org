@@ -1,5 +1,6 @@
-"""IFEED Policy Update: one entry per week (Monday to Sunday), the largest entrepreneurial ecosystem
-announcement of that week from the 14 bodies. Data lives in data/policy.json; this module fetches
+"""IFEED Policy Update: for each week (Monday to Sunday), the largest entrepreneurial ecosystem
+announcement of that week from the 14 bodies, and any other important ones of the same week (the client, 2026-12-10:
+not strictly one a week; when there are important announcements, add them all). Data lives in data/policy.json; this module fetches
 candidates from korea.kr, adds an entry with its first-page image, and rewrites the published pages."""
 import datetime as dt, html, json, os, re, subprocess, sys, tempfile, time
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -17,7 +18,7 @@ BODY_EN = {'중소벤처기업부': 'Ministry of SMEs and Startups', '산업통�
            '문화체육관광부': 'Ministry of Culture, Sports and Tourism', '보건복지부': 'Ministry of Health and Welfare',
            '국토교통부': 'Ministry of Land, Infrastructure and Transport', '국무조정실': 'Office for Government Policy Coordination',
            '국회 산업통상자원중소벤처기업위원회': 'National Assembly Trade, Industry, Energy, SMEs and Startups Committee'}
-REL = ['창업', '스타트업', '벤처', '중소기업', '중소벤처', '소상공인', '기업가', '액셀러레이터', '창업기획자', '모태펀드', '유니콘', '딥테크', '스케일업',
+REL = ['창업', '스타트업', '벤처', '중소기업', '중소벤처', '중기부', '중소', '소상공인', '기업가', '액셀러레이터', '창업기획자', '모태펀드', '유니콘', '딥테크', '스케일업',
        '기술사업화', '사업화', '팁스', 'TIPS', '혁신기업', '규제샌드박스', '규제특례', '기술창업', '재창업', '엔젤', '크라우드펀딩', '코스닥', '기업공개', 'IPO',
        '인수합병', 'M&A', '회수시장', '벤처투자', '투자펀드', '성장펀드', '펀드', '정책금융', '보증', '혁신성장', '지역혁신', '창업중심대학', '실험실', '학생창업',
        '청년창업', '신산업', '지식재산', '특허', '기술금융', '자본시장', '첨단산업', 'R&D', '연구개발']
@@ -55,6 +56,9 @@ def fetch_list(code, start, end):
 
 def score(x):
     t = x['title_ko']; rel = sum(1 for k in REL if k in t)
+    # everything the Ministry of SMEs and Startups announces is in scope, even when the title only says "중기부" or names a budget
+    # (the 3 December 2026 release on its 2027 budget passing the National Assembly was dropped for that reason)
+    if not rel and x['body_ko'] == '중소벤처기업부': rel = 1
     if not rel: return None
     s = rel * 2 + CORE.get(x['body_ko'], 0) + sum(v for k, v in BIG.items() if k in t) + sum(v for k, v in SMALL.items() if k in t)
     m = re.search(r'(\d[\d,\.]*)\s*(조|억)\s*원', t)
@@ -144,7 +148,7 @@ def save(entries):
     json.dump(entries, open(DATA, 'w', encoding='utf-8'), ensure_ascii=False, indent=1)
 
 def add_entry(week, news_id, body_ko, date, title_en, title_ko):
-    entries = [e for e in load() if e['week'] != week]
+    entries = [e for e in load() if e['newsId'] != news_id]   # several entries may share a week; re-adding one replaces it
     img = f'assets/policy/{news_id}.jpg'
     os.makedirs(os.path.join(ROOT, 'assets', 'policy'), exist_ok=True)
     meta = first_page(news_id, os.path.join(ROOT, img))
