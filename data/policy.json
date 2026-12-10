@@ -1,6 +1,30 @@
 [
  {
   "week": "2026-11-30",
+  "date": "2026-12-02",
+  "body_ko": "중소벤처기업부",
+  "body": "Ministry of SMEs and Startups",
+  "title": "The National Assembly passes the Ministry of SMEs and Startups' 2027 budget of ₩18.3 trillion, up 10.7% on 2026, including a record ₩1.1 trillion for the fund of funds that backs venture investment.",
+  "title_ko": "2027년 중기부 예산 18.3조원 규모로 국회 통과",
+  "newsId": "156792236",
+  "url": "https://www.korea.kr/briefing/pressReleaseView.do?newsId=156792236",
+  "img": "/assets/policy/156792236.jpg",
+  "kogl": "1"
+ },
+ {
+  "week": "2026-11-30",
+  "date": "2026-12-02",
+  "body_ko": "금융위원회",
+  "body": "Financial Services Commission",
+  "title": "The Financial Services Commission completes ₩7.2 trillion of policy funds under the National Growth Fund, above its 2026 goal of ₩3.8 trillion, and all 17 funds must invest at least 60% of their target size in SMEs and mid-sized companies.",
+  "title_ko": "국민성장펀드 간접투자 부문 정책성 펀드 7.2조원 결성 완료, 투자 본격 개시",
+  "newsId": "156791873",
+  "url": "https://www.korea.kr/briefing/pressReleaseView.do?newsId=156791873",
+  "img": "/assets/policy/156791873.jpg",
+  "kogl": "1"
+ },
+ {
+  "week": "2026-11-30",
   "date": "2026-11-30",
   "body_ko": "산업통상부",
   "body": "Ministry of Trade, Industry and Resources",
